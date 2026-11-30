@@ -6,6 +6,8 @@ import {createBusOpening} from './characters/bus/opening.js';
 import {createDhakaAudio} from './characters/bus/audio.js';
 import { createPresence } from './shared/multiplayer/presence.js';
 import { createBangladeshCngFactory } from './bangladesh-cng.js';
+import { createBangladeshBikeFactory } from './bangladesh-bike.js';
+import { createRickshaw } from './rickshaw.js';
 import { createNetworkWorld } from './shared/map/world.js';
 import {places,roads,getPlace,exits,shortestRoute} from './shared/map/network.js';
 import { createBangladeshBusFactory } from './bangladesh-bus.js';
@@ -61,7 +63,7 @@ export async function startBusMission({language='en',startPlaceId='mirpur12',cha
   if(cap){const hat=new T.Mesh(new T.CylinderGeometry(.15,.16,.09,12),mat('#aa3930'));hat.position.set(0,1.84,0);p.add(hat);box(p,0,1.8,-.14,.27,.035,.2,'#aa3930')}
   return{group:p,arm};
  }
- const busFactory=createBangladeshBusFactory(T,{box,label,mat,person}),cngFactory=createBangladeshCngFactory(T,{box,label,mat,person});let bus;function setVehicle(){if(bus)scene.remove(bus.group);const model=characterId==='cng'?cngFactory.create(0):busFactory.create({player:true});bus={...model,group:model.group||model.g,door:model.door||{rotation:{y:0}}};scene.add(bus.group)}setVehicle();
+  const busFactory=createBangladeshBusFactory(T,{box,label,mat,person}),cngFactory=createBangladeshCngFactory(T,{box,label,mat,person}),bikeFactory=createBangladeshBikeFactory(T,{box,cylinder,label,mat,person});let bus;function setVehicle(){if(bus)scene.remove(bus.group);let model;if(characterId==='cng')model=cngFactory.create(0);else if(characterId==='biker')model=bikeFactory.create(0);else if(characterId==='rickshaw')model=createRickshaw(T,{box,label,mat,person},0);else model=busFactory.create({player:true});bus={...model,group:model.group||model.g,door:model.door||{rotation:{y:0}}};scene.add(bus.group)}setVehicle();
  const vegetation=createVegetation(T),neighborhoods=createNeighborhoods(T,{box,cylinder,label,mat,vegetation}),metro=createMetroStructure(T),city=createCityDetails(T,{box,cylinder,label,person,mat,neighborhoods,busFactory});
  const world=createNetworkWorld(T,{scene,city,metro,neighborhoods,vegetation,box,label,mat});
  const opening=createBusOpening(T,{root,camera,getBus:()=>bus.group,audio:streetAudio});
@@ -152,7 +154,7 @@ export async function startBusMission({language='en',startPlaceId='mirpur12',cha
 
  const peers=new Map();let presence;
  const online=document.createElement('div');online.className='network-online';online.textContent=tr('Connecting…','সংযোগ হচ্ছে…');root.append(online);
- function connect(){presence=createPresence({characterId,onStatus:count=>online.textContent=count===null?tr('Offline · local play','অফলাইন · নিজের খেলা'):tr(count+' players · same city',count+' জন · একই শহর'),onSnapshot:list=>{const ids=new Set(list.map(p=>p.id));for(const[id,p]of peers)if(!ids.has(id)){scene.remove(p.model.g);peers.delete(id)}for(const p of list){let peer=peers.get(p.id);if(!peer){const model=p.characterId==='cng'?cngFactory.create(1):busFactory.create({variant:1});model.g.position.set(p.x,0,p.z);scene.add(model.g);peer={model,target:p};peers.set(p.id,peer)}peer.target=p}}})}
+ function connect(){presence=createPresence({characterId,onStatus:count=>online.textContent=count===null?tr('Offline · local play','অফলাইন · নিজের খেলা'):tr(count+' players · same city',count+' জন · একই শহর'),onSnapshot:list=>{const ids=new Set(list.map(p=>p.id));for(const[id,p]of peers)if(!ids.has(id)){scene.remove(p.model.g);peers.delete(id)}for(const p of list){let peer=peers.get(p.id);if(!peer){const model=p.characterId==='cng'?cngFactory.create(1):p.characterId==='biker'?bikeFactory.create(1):p.characterId==='rickshaw'?createRickshaw(T,{box,label,mat,person},1):busFactory.create({variant:1});model.g.position.set(p.x,0,p.z);scene.add(model.g);peer={model,target:p};peers.set(p.id,peer)}peer.target=p}}})}
  connect();
  const follow=new T.Vector3(),target=new T.Vector3();let hud=0,steering=0;
  function frame(now){if(!active)return;raf=requestAnimationFrame(frame);const dt=Math.min((now-lastTime)/1000||0,.04);lastTime=now;presence?.update({x:player.x,z:player.z,yaw:player.yaw,speed});for(const peer of peers.values()){peer.model.g.position.lerp(target.set(peer.target.x,0,peer.target.z),1-Math.exp(-10*dt));const yaw=peer.model.g.rotation.y,difference=Math.atan2(Math.sin(peer.target.yaw-yaw),Math.cos(peer.target.yaw-yaw));peer.model.g.rotation.y+=difference*(1-Math.exp(-10*dt));peer.model.wheels.forEach(w=>w.rotation.x-=peer.target.speed*dt/.5)}if(!paused){elapsed+=dt;collisionCooldown=Math.max(0,collisionCooldown-dt);vegetation.update(elapsed,document.body.classList.contains('reduce-motion'));city.animateWalkers(world.chunks,elapsed);
